@@ -84,3 +84,29 @@ umount /mnt/iso
 | **Linuxホスト** で、ファイルのパーミッション等を保持したまま読み込みたい | **方法2 (mount)** | 本物のファイルシステムとして正しく認識されるため。 |
 
 基本的には、セキュリティリスクがなくどこでも動く **方法1（7-zipでの抽出）** から試してみるのがおすすめです。
+
+
+----
+ osirrox -indev ddj_devnetwork_small_c.iso -extract / ./small.c
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+xorriso : NOTE : Loading ISO image tree from LBA 0
+xorriso : UPDATE :     759 nodes read in 1 seconds
+Drive current: -indev 'ddj_devnetwork_small_c.iso'
+Drive access : shared:readonly
+Media current: stdio file, overwriteable
+Media status : is written , is appendable
+Media summary: 1 session, 5305 data blocks, 10.4m data,  111g free
+Volume id    : 'DDJ_DevNetwork_Small C'
+xorriso : UPDATE :      76 files restored (1729.0k) in 1 seconds , 1.3xD
+xorriso : UPDATE :     151 files restored (2063.8k) in 2 seconds , 0.2xD
+xorriso : UPDATE :     227 files restored (2768.1k) in 3 seconds , 0.5xD
+xorriso : UPDATE :     300 files restored (3824.4k) in 4 seconds , 0.8xD
+xorriso : UPDATE :     377 files restored (3949.3k) in 5 seconds , 0.1xD
+xorriso : UPDATE :     465 files restored (6577.4k) in 6 seconds , 1.9xD
+xorriso : UPDATE :     532 files restored (7184.7k) in 7 seconds , 0.4xD
+xorriso : UPDATE :     613 files restored (8624.3k) in 8 seconds , 1.1xD
+xorriso : UPDATE :     692 files restored (9128.0k) in 9 seconds , 0.4xD
+xorriso : UPDATE :     759 files restored (9399.1k) in 10 seconds = 0.7xD
+Extracted from ISO image: file '/'='/home/source/small/small.c'
+
