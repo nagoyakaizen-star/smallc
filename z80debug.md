@@ -230,3 +230,115 @@ void main(void) {
 
 これをスクリプトから以下のように呼び出せば、GUIを一切介さず、ビルドから実行結果の出力までを完全にバックグラウンドで完結させられます。
 
+# Q3 ブレークポイントやステップ実行をGUIで楽に行いたい：
+A3 ブレークポイントの設定やステップ実行など、視覚的で直感的なデバッグ（GUIデバッグ）を楽に行いたい場合は、前の回答で紹介した「方法2：ホスト側の VS Code からリモートデバッグする」が最適です。
+
+Dockerはあくまで「Z80コンパイラ（職人）が存在する場所」として使い、**VS Code（拡張機能 DeZog）を「快適な操縦席」として連携させる構成**になります。
+
+これを行うための具体的なセットアップ手順と、実際のデバッグ画面のイメージを分かりやすく図解します。
+
+---
+
+### セットアップの全手順図解
+
+この構成では、ホスト（Windows/Mac/Linux）と Dockerコンテナが連携して動作します。
+
+```mermaid
+graph TD
+    %% ホスト（VS Code側）
+    subgraph Host ["ホスト PC (VS Code)"]
+        VSCode[VS Code UI]
+        DeZog[拡張機能: DeZog]
+        SourceCode[C/Asm ソースファイル]
+        IhxFile[main.ihx <br/>(Dockerが生成)]
+    end
+
+    %% Docker側
+    subgraph Docker ["Dockerコンテナ"]
+        SDCC[SDCC コンパイラ]
+    end
+
+    %% 連携フロー
+    SourceCode -- "1. マウント" --> Docker
+    SDCC -- "2. コンパイル" --> IhxFile
+    IhxFile -- "3. 読み込み" --> DeZog
+    DeZog -- "4. ステップ実行/変数表示" --> VSCode
+
+    %% ユーザー操作
+    User((ユーザー)) --> VSCode
+    click VSCode "https://code.visualstudio.com/" "VS Code公式サイト"
+
+```
+
+1. **Dokerでマップファイルを出力してビルドする:** Docker setup.
+VS Code側で「ソースコードのどの行が、Z80のどのメモリ番地に対応しているか」を把握させるため、コンパイル時にシンボル（マップ）情報ファイルを含める必要があります。
+
+ホスト側のカレントディレクトリで以下のコマンドを実行し、`.ihx`（バイナリ）と`.map`（シンボル情報）を生成します。
+
+```bash
+# wischner/sdcc-z80 イメージを使う場合
+docker run --rm -v "$(pwd)":/src -w /src wischner/sdcc-z80 sdcc -mz80 --out-fmt-ihx main.c
+
+```
+
+
+2. **VS Code に拡張機能 DeZog をインストール:** VS Code extensions.
+ホストPCのVS Codeを開き、拡張機能マーケットプレイスで **「DeZog」** を検索してインストールします。
+
+* **DeZog (Z80 Instruction Set Simulator Debugger):** VS Code内に強力なZ80エミュレータとデバッガを組み込む拡張機能です。
+
+
+3. **DeZog のデバッグ設定を作成する:** launch.json.
+VS Codeで、生成された成果物（`.ihx`）をどう読み込むかを設定します。
+
+1. VS Codeでソースコードのフォルダを開きます。
+2. `Ctrl+Shift+D`（デバッグビュー）を開き、「create a launch.json file」をクリックします。
+3. 環境として「DeZog」を選択します。
+4. 生成された `.vscode/launch.json` を以下のように編集します。
+
+**`.vscode/launch.json` の設定例:**
+
+```json
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "dezog",
+            "request": "launch",
+            "name": "Z80 Simulator Debug (DeZog)",
+            "z80asm": {
+                "path": "main.ihx" // Dockerが吐き出したインテルHEXファイル
+            },
+            "topOfStack": "0xFFFF", // スタックポインタの初期値
+            "loadAddresses": [ // もし特定の番地にロードが必要なら指定
+                {
+                    "path": "main.ihx",
+                    "address": "0x0100" // 例: 0x0100から開始する場合
+                }
+            ],
+            "smallC": true // SDCCなどSmall C互換のシンボル情報を読み込む
+        }
+    ]
+}
+
+```
+
+
+4. **視覚的なデバッグを開始する:** GUI Debugging.
+これで準備完了です。
+
+1. VS Code上でソースコード（`main.c` や `.asm`）を開き、ブレークポイントを置きたい行の左側をクリックして赤丸を付けます。
+2. `F5` キーを押してデバッグを開始します。
+3. DeZogが内蔵エミュレータを起動し、ブレークポイントで停止します。
+
+**実際のVS Codeデバッグ画面:**
+
+以下の画像のように、完全に現代的なC言語のデバッグと同じ感覚で、レジスタの値（A, BC, DE, HL, PC, SP）、メモリの状態、コールスタックを見ながら、1行ずつステップ実行（F10/F11）できます。
+
+{"_tag":"google_image_gen","prompt":"A screenshot of the Visual Studio Code IDE graphical interface, actively debugging Z80 code using the DeZog extension. The central panel shows C source code with a breakpoint set on a line, marked by a red circle, and the execution is paused there, indicated by a yellow arrow. On the left side, the 'Run and Debug' view is open, displaying local variables and a detailed list of Z80 registers like AF, BC, DE, HL, IX, IY, PC, and SP, with their hexadecimal values (e.g., AF: 0x1234, PC: 0x010A). Below the register list, a 'Call Stack' view is visible. At the bottom, a panel shows a memory dump view displaying hexadecimal data and ASCII, and a debug console. At the very top, a standard debug toolbar is visible with icons for Continue (F5), Step Over (F10), Step Into (F11), Step Out (Shift+F11), Restart, and Stop. The file explorer shows files like 'main.c' and 'main.ihx' in the workspace. The theme is VS Code Dark. The overall atmosphere is focused and clear, highlighting the ease of graphical Z80 debugging. The image is a clear, functional depiction of the software in use, with no human figures. It is not an abstract illustration."}
+
+
+---
+
+この構成により、Dockerの「ポータビリティ（どこでも同じコンパイル環境）」と、VS Code + DeZogの「快適な操作性」のいいとこ取りができ、Z80開発が劇的に楽になります。
+
